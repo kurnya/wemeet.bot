@@ -1,0 +1,26 @@
+[package]
+name = "wemeet-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Inti wemeet.bot: audio, transkripsi, dan ringkasan"
+
+[features]
+default = []
+audio = ["dep:cpal", "dep:rubato", "dep:hound", "dep:opus", "dep:ogg", "dep:symphonia"]
+whisper = ["dep:whisper-rs", "dep:whisper-rs-sys"]
+vulkan = ["whisper", "whisper-rs/vulkan"]
+openmp = ["whisper", "whisper-rs/openmp"]
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+cpal = { workspace = true, optional = true }
+rubato = { workspace = true, optional = true }
+hound = { workspace = true, optional = true }
+opus = { version = "0.4", optional = true }
+ogg = { version = "0.9", optional = true }
+whisper-rs = { workspace = true, optional = true }
+whisper-rs-sys = { workspace = true, optional = true }
+symphonia = { version = "0.6.1", features = ["mp3", "isomp4", "aac", "flac", "vorbis", "ogg", "wav", "pcm", "mkv", "alac"], optional = true }

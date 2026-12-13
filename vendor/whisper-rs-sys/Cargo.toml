@@ -1,0 +1,27 @@
+# Salinan whisper-rs-sys 0.15.0 yang membangun whisper.cpp dari folder
+# third_party/whisper.cpp (versi 1.9.6), bukan versi 1.8.3 yang dibawa crate
+# aslinya. Versi 1.8.3 jauh lebih lambat di Windows pada uji kelayakan.
+[package]
+name = "whisper-rs-sys"
+version = "0.15.0"
+edition = "2021"
+description = "Rust bindings for whisper.cpp (FFI bindings), dibangun dari third_party/whisper.cpp"
+license = "Unlicense"
+links = "whisper"
+
+[features]
+coreml = []
+cuda = []
+hipblas = []
+openblas = []
+metal = []
+vulkan = []
+force-debug = []
+openmp = []
+intel-sycl = []
+
+[build-dependencies]
+cmake = "0.1"
+bindgen = "0.72"
+cfg-if = "1"
+semver = "1.0"

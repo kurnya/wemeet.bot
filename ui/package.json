@@ -1,0 +1,16 @@
+{
+  "name": "wemeet-ui",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tampilan wemeet.bot (sementara: prototipe yang sudah disetujui)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource/geist": "^5.3.1",
+    "pdfmake": "^0.3.16"
+  }
+}

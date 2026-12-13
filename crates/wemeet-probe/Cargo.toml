@@ -1,0 +1,16 @@
+[package]
+name = "wemeet-probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Uji kelayakan wemeet.bot: rekam mikrofon + audio sistem, lalu ukur kecepatan Whisper"
+
+[features]
+default = []
+vulkan = ["wemeet-core/vulkan"]
+
+[dependencies]
+wemeet-core = { path = "../wemeet-core", features = ["audio", "whisper", "openmp"] }
+anyhow.workspace = true
+clap.workspace = true
+memory-stats = "1"

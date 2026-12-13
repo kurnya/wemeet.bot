@@ -1,0 +1,14 @@
+/target
+/ui/node_modules
+/src-tauri/gen
+/.cargo
+/third_party/whisper.cpp
+/models/*
+/rekaman
+*.log
+Thumbs.db
+/docs/*
+!/docs/logo/
+/scripts/
+/src-tauri/vulkan
+/.codebase-memory/
