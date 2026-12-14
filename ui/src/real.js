@@ -602,10 +602,29 @@ if (REAL) {
     }
   };
   const setProfil = (i) => {
-    const nama = i.pengguna || 'Pengguna';
+    const nama = i.nama_khusus || i.pengguna || 'Pengguna';
     $('#userAv').textContent = nama.trim().charAt(0).toUpperCase() || 'P';
     $('#userName').textContent = nama;
     $('#userSub').textContent = [i.sistem, i.ram_gb ? `RAM ${i.ram_gb} GB` : ''].filter(Boolean).join(' · ');
+  };
+  H.ubahNama = () => {
+    const now = APP.info.nama_khusus || '';
+    S.dialog = {
+      title: 'Nama yang ditampilkan',
+      body: `<div class="field"><label for="namaprofil">Nama</label><input id="namaprofil" class="input" value="${esc(now)}" placeholder="${esc(APP.info.pengguna)}" maxlength="40" autocomplete="off" spellcheck="false"></div><p class="meta" style="margin-top:8px">Dikosongkan, aplikasi memakai nama akun Windows (${esc(APP.info.pengguna)}). Nama ini hanya tampil di aplikasi ini.</p>`,
+      buttons: [{ label: 'Simpan', act: 'simpanNama', cls: 'primary' }, { label: 'Batal', act: 'dlgClose' }],
+    };
+    paintDialog();
+    const el = $('#namaprofil');
+    if (el) { el.focus(); el.select(); }
+  };
+  H.simpanNama = async () => {
+    const v = $('#namaprofil').value;
+    try {
+      APP.info.nama_khusus = await tauri('atur_nama', { nama: v });
+      setProfil(APP.info);
+      S.dialog = null; paintDialog();
+    } catch (err) { toast(String(err)); }
   };
   const refreshInfo = async () => {
     const info = await tauri('info_aplikasi');

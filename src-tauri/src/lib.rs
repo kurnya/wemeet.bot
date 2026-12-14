@@ -134,6 +134,7 @@ struct Info {
     merekam: bool,
     mengunduh: Vec<String>,
     pengguna: String,
+    nama_khusus: Option<String>,
     sistem: String,
     ram_gb: u64,
 }
@@ -146,6 +147,18 @@ fn profil_komputer() -> (String, String, u64) {
         (s.total_memory() as f64 / 1_073_741_824.0).round() as u64
     });
     (nama, sistem, ram.unwrap_or(0))
+}
+
+#[tauri::command]
+fn atur_nama(app: AppHandle, st: State<ringkasan::AiState>, nama: String) -> Result<Option<String>, String> {
+    let nama: String = nama.trim().chars().take(40).collect();
+    let nilai = (!nama.is_empty()).then_some(nama);
+    let _g = st.guard();
+    let dir = ringkasan::config_dir(&app);
+    let mut s = ai::load(&dir);
+    s.nama = nilai.clone();
+    ai::save(&dir, &s)?;
+    Ok(nilai)
 }
 
 #[tauri::command]
@@ -162,6 +175,7 @@ fn info_aplikasi(app: AppHandle, state: State<AppState>, unduh: State<unduh::Und
         merekam: state.rec.lock().unwrap().is_some(),
         mengunduh: unduh.ids(),
         pengguna,
+        nama_khusus: ai::load(&ringkasan::config_dir(&app)).nama,
         sistem,
         ram_gb,
     }
@@ -379,6 +393,7 @@ pub fn run() {
             impor::pilih_audio,
             impor::impor_audio,
             folder::pindah_folder_rapat,
+            atur_nama,
             unduh::unduh_model,
             unduh::batal_unduh,
             unduh::pilih_folder_model,

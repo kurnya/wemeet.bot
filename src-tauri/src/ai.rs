@@ -48,6 +48,8 @@ pub struct Settings {
     #[serde(default)]
     pub folder_model: Option<String>,
     #[serde(default)]
+    pub nama: Option<String>,
+    #[serde(default)]
     pub tugas: Tugas,
     #[serde(default)]
     pub rangkuman_otomatis: bool,
@@ -132,7 +134,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { chain: Chain::new(Vec::new()), sections: Sections::default(), folder_rapat: None, folder_model: None, tugas: Tugas::default(), rangkuman_otomatis: false, format_audio: default_format(), istirahat: Default::default() }
+        Self { chain: Chain::new(Vec::new()), sections: Sections::default(), folder_rapat: None, folder_model: None, nama: None, tugas: Tugas::default(), rangkuman_otomatis: false, format_audio: default_format(), istirahat: Default::default() }
     }
 }
 

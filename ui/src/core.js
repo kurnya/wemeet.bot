@@ -102,7 +102,7 @@ function shell() {
       <div class="side-bottom">
         <a class="rec-now" id="recnow" href="#rekam" hidden><span class="dot"></span><span>Merekam</span><span class="t" id="recnowt">00:00</span></a>
         <a class="nav-item" id="setlink" href="#pengaturan">${ico('gear')}<span>Pengaturan</span></a>
-        <div class="user"><span class="avatar" id="userAv">D</span><div><b style="font-weight:500" id="userName">Dimas</b><small id="userSub">Windows 11 · RAM 16 GB</small></div></div>
+        <button type="button" class="user" data-act="ubahNama" title="Ubah nama" style="background:none;border:0;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="avatar" id="userAv">D</span><div><b style="font-weight:500" id="userName">Dimas</b><small id="userSub">Windows 11 · RAM 16 GB</small></div></button>
       </div>
     </aside>
     <main class="canvas" id="view" tabindex="-1"></main>
