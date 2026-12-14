@@ -314,7 +314,7 @@ function sideHTML(m) {
 function answerHTML(m, x) {
   const P = (x.a && x.a.prov && PROVIDERS[x.a.prov]) || (m.sum && PROVIDERS[m.sum.engine]) || PROVIDERS.ollama;
   if (x.err) return `<div class="answer"><div class="q">${esc(x.q)}</div><div class="a" style="color:var(--negative)">${esc(x.err)}</div></div>`;
-  return `<div class="answer"><div class="q">${esc(x.q)}</div>${x.a ? `<div class="a">${esc(x.a.text)}</div>${(x.a.cites || []).map((s) => `<button class="cite" data-act="seekTo" data-t="${s}">${fmtDur(s)}</button>`).join('')}<div class="meta" style="margin-top:6px">${P.place === 'local' ? 'Dijawab di komputer ini' : 'Dijawab oleh ' + esc(x.a.by || P.short) + ', potongan transkrip dikirim'}</div>` : '<div class="a" style="display:grid;gap:6px"><span class="skel w80"></span><span class="skel w40"></span></div>'}</div>`;
+  return `<div class="answer"><div class="q">${esc(x.q)}</div>${x.a ? `<div class="a">${esc(x.a.text)}</div>${(x.a.cites || []).map((s) => `<button class="cite" data-act="seekTo" data-t="${s}">${fmtDur(s)}</button>`).join('')}<div class="meta" style="margin-top:6px">${P.place === 'local' ? 'Dijawab di komputer ini' : 'Dijawab oleh ' + esc(x.a.by || P.short) + ', ringkasan dan potongan transkrip dikirim'}</div>` : '<div class="a" style="display:grid;gap:6px"><span class="skel w80"></span><span class="skel w40"></span></div>'}</div>`;
 }
 function paintPane() {
   const m = mById(ROUTE.id); if (!m) return;

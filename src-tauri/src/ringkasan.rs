@@ -575,9 +575,9 @@ pub async fn tanya_rapat(app: AppHandle, folder: String, pertanyaan: String) -> 
         let input = PromptInput { title: &title, purpose: Purpose::parse(&r.tujuan), kind: kind_of(&r), lines: &lines, notes: None, sections: Sections::default() };
         let mut sent = 0;
         let (res, ran) = run_chain(&app, &st, Task::Tanya, |e, key| {
-            let p = build_question(&input, r.ringkasan.as_ref(), &pertanyaan, ai::max_chars(e));
+            let p = build_question(&input, r.ringkasan.as_ref(), r.rangkuman.as_deref(), &pertanyaan, ai::max_chars(e));
             sent = p.user.len();
-            ai::chat(e, key, &p.system, &p.user, 600)
+            ai::chat(e, key, &p.system, &p.user, 900)
         })?;
         append_log(&config_dir(&app), &r, "tanya", sent, &res);
         let Some(text) = res.output.clone() else { return Err(reason(&res)) };

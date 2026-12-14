@@ -475,13 +475,43 @@ pub fn parse_summary(text: &str) -> Result<Summary> {
     Ok(sm)
 }
 
-pub fn build_question(input: &PromptInput, summary: Option<&Summary>, question: &str, max_chars: usize) -> Prompt {
+fn cut(text: &str, max: usize) -> &str {
+    if text.len() <= max {
+        return text;
+    }
+    let mut n = max;
+    while !text.is_char_boundary(n) {
+        n -= 1;
+    }
+    &text[..n]
+}
+
+fn summary_text(sm: &Summary) -> String {
+    let mut out = String::new();
+    if !sm.ringkasan.is_empty() {
+        out.push_str(&format!("Ringkasan: {}\n", sm.ringkasan));
+    }
+    if !sm.keputusan.is_empty() {
+        out.push_str(&format!("Keputusan: {}\n", sm.keputusan.join("; ")));
+    }
+    if !sm.tindak_lanjut.is_empty() {
+        let items: Vec<&str> = sm.tindak_lanjut.iter().map(|a| a.tugas.as_str()).collect();
+        out.push_str(&format!("Tindak lanjut: {}\n", items.join("; ")));
+    }
+    if !sm.pertanyaan_terbuka.is_empty() {
+        out.push_str(&format!("Belum terjawab: {}\n", sm.pertanyaan_terbuka.join("; ")));
+    }
+    out
+}
+
+pub fn build_question(input: &PromptInput, summary: Option<&Summary>, document: Option<&str>, question: &str, max_chars: usize) -> Prompt {
     let unit = input.purpose.unit();
     let system = format!(
-        "Kamu menjawab pertanyaan tentang satu {unit} berdasarkan transkripnya. \
-Jawab dalam bahasa Indonesia, singkat dan langsung (paling banyak 4 kalimat), apa pun bahasa rekamannya. \
-Sebutkan waktu bagian transkrip yang mendukung jawaban dalam format [mm:ss]. \
-Bila jawabannya tidak ada di transkrip, katakan bahwa {unit} tidak membahasnya. Jangan mengarang."
+        "Kamu asisten yang membantu memahami satu {unit}. Sumbermu: ringkasan, rangkuman lengkap, dan transkrip {unit} itu. \
+Jawab dalam bahasa Indonesia, jelas dan langsung, apa pun bahasa rekamannya.\n\
+- Pertanyaan tentang isi: jawab dari sumber, singkat (paling banyak 4 kalimat), dan sebutkan waktu bagian transkrip yang mendukung dalam format [mm:ss]. Jangan mengarang fakta, angka, atau nama.\n\
+- Pertanyaan yang meminta analisis, penilaian, saran, atau pendapat (misalnya bagian paling menarik, paling penting, paling kuat, kelemahan, atau apa yang sebaiknya dibahas lebih lanjut): berikan analisis dan pendapat yang logis dan beralasan berdasarkan isi sumber. Tandai bagian yang merupakan penilaianmu, misalnya dengan \"Menurut saya\", lalu jelaskan alasannya dengan merujuk isi. Boleh sampai satu paragraf pendek atau daftar singkat.\n\
+- Jangan menjawab hanya bahwa {unit} tidak membahasnya bila pertanyaan meminta penilaian: nilailah dari yang ada. Katakan tidak dibahas hanya untuk fakta yang memang tidak ada di sumber."
     );
     let fmt = |l: &Line| match &l.speaker {
         Some(sp) => format!("[{}] {}: {}\n", stamp(l.start_ms), sp, l.text.trim()),
@@ -489,51 +519,61 @@ Bila jawabannya tidak ada di transkrip, katakan bahwa {unit} tidak membahasnya. 
     };
     let mut head = format!("Judul {unit}: {}\n", input.title);
     if let Some(sm) = summary {
-        if !sm.ringkasan.is_empty() {
-            head.push_str(&format!("Ringkasan: {}\n", sm.ringkasan));
-        }
+        head.push_str(&summary_text(sm));
     }
     let tail = format!("\nPertanyaan: {}\n", question.trim());
-    let budget = max_chars.saturating_sub(head.len() + tail.len() + 40);
+    let mut budget = max_chars.saturating_sub(head.len() + tail.len() + 80);
     let all: String = input.lines.iter().map(fmt).collect();
+    let doc = document.map(str::trim).filter(|d| !d.is_empty()).map(|d| {
+        let share = if all.len() <= budget / 2 { budget / 2 } else { budget * 4 / 10 };
+        cut(d, share.max(1_000).min(budget / 2))
+    });
+    let doc_block = doc.map(|d| format!("\nRangkuman lengkap:\n{d}\n")).unwrap_or_default();
+    budget = budget.saturating_sub(doc_block.len());
     let body = if all.len() <= budget {
         all
     } else {
+        let ask = ["pertanyaan", "tanya", "bertanya", "penanya"].iter().any(|k| question.to_lowercase().contains(k));
         let words: Vec<String> = question.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() >= 4).map(str::to_string).collect();
+        let n = input.lines.len();
         let mut scored: Vec<(usize, usize)> = input
             .lines
             .iter()
             .enumerate()
             .map(|(i, l)| {
                 let t = l.text.to_lowercase();
-                (words.iter().filter(|w| t.contains(w.as_str())).count(), i)
+                let hits = words.iter().filter(|w| t.contains(w.as_str())).count();
+                (hits + usize::from(ask && t.contains('?')), i)
             })
+            .filter(|(sc, _)| *sc > 0)
             .collect();
         scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        let mut keep = vec![false; input.lines.len()];
+        let mut keep = vec![false; n];
         let mut size = 0;
-        #[allow(clippy::needless_range_loop)]
-        for (score, i) in scored {
-            if score == 0 && size > budget / 2 {
-                break;
+        let add = |j: usize, keep: &mut Vec<bool>, size: &mut usize, limit: usize| {
+            if keep[j] {
+                return;
             }
-            for j in i.saturating_sub(1)..(i + 2).min(input.lines.len()) {
-                if !keep[j] {
-                    let n = fmt(&input.lines[j]).len();
-                    if size + n > budget {
-                        continue;
-                    }
-                    keep[j] = true;
-                    size += n;
-                }
+            let len = fmt(&input.lines[j]).len();
+            if *size + len <= limit {
+                keep[j] = true;
+                *size += len;
             }
-            if size >= budget {
-                break;
+        };
+        for (_, i) in scored {
+            for j in i.saturating_sub(1)..(i + 2).min(n) {
+                add(j, &mut keep, &mut size, budget * 6 / 10);
             }
+        }
+        let step = (n / (budget.saturating_sub(size) / 60).max(1)).max(1);
+        let mut i = 0;
+        while i < n && size < budget {
+            add(i, &mut keep, &mut size, budget);
+            i += step;
         }
         input.lines.iter().zip(keep).filter(|(_, k)| *k).map(|(l, _)| fmt(l)).collect::<Vec<_>>().join("")
     };
-    Prompt { system, user: format!("{head}\nTranskrip:\n{body}{tail}") }
+    Prompt { system, user: format!("{head}{doc_block}\nTranskrip:\n{body}{tail}") }
 }
 
 pub fn cited_times(answer: &str) -> Vec<u64> {
@@ -608,10 +648,33 @@ mod tests {
         let mut l: Vec<Line> = (0..300).map(|i| Line { start_ms: i * 4_000, speaker: None, text: format!("Pembahasan umum nomor {i} tentang banyak hal."), lang: None }).collect();
         l[200].text = "Rilis digeser ke Kamis karena perbaikan loopback.".into();
         let input = PromptInput { title: "R", purpose: Purpose::Rapat, kind: MeetingKind::InPerson, lines: &l, notes: None, sections: Sections::default() };
-        let p = build_question(&input, None, "Kapan rilis dijadwalkan?", 4_000);
+        let p = build_question(&input, None, None, "Kapan rilis dijadwalkan?", 4_000);
         assert!(p.user.len() <= 4_000);
         assert!(p.user.contains("Rilis digeser ke Kamis"));
         assert!(p.system.contains("bahasa Indonesia"));
+    }
+
+    #[test]
+    fn question_prompt_carries_summary_document_and_spread_lines() {
+        let l: Vec<Line> = (0..400).map(|i| Line { start_ms: i * 4_000, speaker: None, text: format!("Kalimat nomor {i} tentang banyak hal berbeda."), lang: None }).collect();
+        let input = PromptInput { title: "S", purpose: Purpose::Seminar, kind: MeetingKind::InPerson, lines: &l, notes: None, sections: Sections::default() };
+        let sm = Summary { ringkasan: "Seminar geopolitik.".into(), keputusan: vec!["Lanjut tahun depan".into()], ..Default::default() };
+        let doc = "## Topik\n".to_string() + &"Isi rangkuman. ".repeat(2_000);
+        let p = build_question(&input, Some(&sm), Some(&doc), "Bagian mana yang paling menarik?", 8_000);
+        assert!(p.user.len() <= 8_000);
+        assert!(p.user.contains("Seminar geopolitik.") && p.user.contains("Lanjut tahun depan"));
+        assert!(p.user.contains("Rangkuman lengkap:"));
+        assert!(p.user.contains("Kalimat nomor 399") || p.user.contains("Kalimat nomor 390") || p.user.contains("nomor 38"), "baris akhir ikut terambil");
+        assert!(p.system.contains("Menurut saya") && p.system.contains("analisis"));
+    }
+
+    #[test]
+    fn question_about_questions_prefers_lines_with_question_marks() {
+        let mut l: Vec<Line> = (0..400).map(|i| Line { start_ms: i * 4_000, speaker: None, text: format!("Penjelasan nomor {i} tentang ekonomi."), lang: None }).collect();
+        l[350].text = "Bagaimana dampak tarif terhadap Eropa?".into();
+        let input = PromptInput { title: "S", purpose: Purpose::Seminar, kind: MeetingKind::InPerson, lines: &l, notes: None, sections: Sections::default() };
+        let p = build_question(&input, None, None, "Pertanyaan mana yang paling berbobot?", 3_000);
+        assert!(p.user.contains("dampak tarif"));
     }
 
     #[test]
