@@ -601,12 +601,19 @@ if (REAL) {
       paintDialog();
     }
   };
+  const setProfil = (i) => {
+    const nama = i.pengguna || 'Pengguna';
+    $('#userAv').textContent = nama.trim().charAt(0).toUpperCase() || 'P';
+    $('#userName').textContent = nama;
+    $('#userSub').textContent = [i.sistem, i.ram_gb ? `RAM ${i.ram_gb} GB` : ''].filter(Boolean).join(' · ');
+  };
   const refreshInfo = async () => {
     const info = await tauri('info_aplikasi');
     APP.info = info;
     ST.stt.installed = info.model.filter((x) => x.ada).map((x) => x.id);
     if (!ST.stt.installed.includes(ST.stt.model)) ST.stt.model = ST.stt.installed.includes(info.model_bawaan) ? info.model_bawaan : (ST.stt.installed[0] || info.model_bawaan);
     ST.stt.vulkan = info.gpu;
+    setProfil(info);
     for (const m of info.model) if (m.ada) storage.models[m.id] = m.ukuran_mb;
     persist();
     return info;

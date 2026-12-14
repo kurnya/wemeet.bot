@@ -133,12 +133,26 @@ struct Info {
     model: Vec<ModelStatus>,
     merekam: bool,
     mengunduh: Vec<String>,
+    pengguna: String,
+    sistem: String,
+    ram_gb: u64,
+}
+
+fn profil_komputer() -> (String, String, u64) {
+    let nama = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default();
+    let sistem = sysinfo::System::long_os_version().unwrap_or_default();
+    let ram = sysinfo::System::new().map(|mut s| {
+        s.refresh_memory();
+        (s.total_memory() as f64 / 1_073_741_824.0).round() as u64
+    });
+    (nama, sistem, ram.unwrap_or(0))
 }
 
 #[tauri::command]
 fn info_aplikasi(app: AppHandle, state: State<AppState>, unduh: State<unduh::Unduhan>) -> Info {
     let md = models_dir(&app);
     let gpu = wemeet_core::stt::gpu_aktif();
+    let (pengguna, sistem, ram_gb) = profil_komputer();
     Info {
         folder_rapat: meetings_dir(&app).to_string_lossy().into_owned(),
         folder_model: md.to_string_lossy().into_owned(),
@@ -147,6 +161,9 @@ fn info_aplikasi(app: AppHandle, state: State<AppState>, unduh: State<unduh::Und
         model: models::MODELS.iter().map(|m| ModelStatus { id: m.id, label: m.label, ukuran_mb: m.size_mb, ada: md.join(m.file).exists(), url: m.url() }).collect(),
         merekam: state.rec.lock().unwrap().is_some(),
         mengunduh: unduh.ids(),
+        pengguna,
+        sistem,
+        ram_gb,
     }
 }
 
